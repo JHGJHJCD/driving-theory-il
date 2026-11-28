@@ -443,7 +443,7 @@ async function run(prof, opts) {
   { let bad = [];
     for (const l of LB) { await go(p, '#/learn/' + l.id + '/peek'); await p.waitForSelector('.lsec');
       FULLW.push(await p.evaluate(() => document.querySelector('.screen').innerText.split(/\s+/).filter(Boolean).length));
-      const n = await p.locator('.viz').count(), alts = await p.locator('.viz .vz-alt').evaluateAll(es => es.filter(e => e.textContent.trim().length > 10).length);
+      const n = await p.locator('.viz:not(.viz .viz)').count(), alts = await p.locator('.viz:not(.viz .viz) > .vz-alt, .viz:not(.viz .viz) .vz-alt:not(.viz .viz .vz-alt)').evaluateAll(es => es.filter(e => e.textContent.trim().length > 10).length);
       if (n !== l.viz.length || alts !== n) bad.push(`${l.id}(${n}/${l.viz.length}/${alts})`);
       const r = await p.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }));
       if (r.violations.length) bad.push(l.id + ':' + r.violations.map(x => x.id).join(',')); }
@@ -458,7 +458,7 @@ async function run(prof, opts) {
       { const r = await p.evaluate(() => axe.run(document.querySelector('#app'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })); if (r.violations.length) bad.push(l.id + ':' + r.violations.map(x => x.id).join(',')); }
       const got = { r: 0, v: 0, x: 0, q: 0 };
       for (let k = 0; k < N; k++) {
-        const w = await p.evaluate(() => { const e = document.querySelector('.lstep'); return [e.innerText.split(/\s+/).filter(Boolean).length, e.querySelectorAll('.rules > li').length, e.querySelectorAll('.viz').length, e.querySelectorAll('.excard:not(.bankcard)').length, e.querySelectorAll('.qfold').length]; });
+        const w = await p.evaluate(() => { const e = document.querySelector('.lstep'); return [e.innerText.split(/\s+/).filter(Boolean).length, e.querySelectorAll('.rules > li').length, e.querySelectorAll('.viz:not(.viz .viz)').length, e.querySelectorAll('.excard:not(.bankcard)').length, e.querySelectorAll('.qfold').length]; });
         if (w[0] > 150) BIG.push(`${l.id}#${k + 1}=${w[0]}`);
         per.push(w[0]); got.r += w[1]; got.v += w[2]; got.x += w[3]; got.q += w[4];
         if (k < N - 1) { await p.click('.stnav .stnext'); await p.waitForTimeout(30); } }
