@@ -5,6 +5,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const base = process.env.BASE || 'http://127.0.0.1:8787/';
 const keys = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(path.join(__dirname, '../../js/scenes')).filter(f => f.endsWith('.js') && !f.startsWith('_')).map(f => f.slice(0, -3)).sort();
+const MIN_MESHES = { signshapes: 8 };   // the signs board is deliberately small: four signs on poles, grass and labels (13 meshes)
 const shard = (process.env.SHARD || '').match(/^(\d+)\/(\d+)$/);   // SHARD=1/4 runs every 4th scene starting at the 1st (for parallel CI jobs)
 if (shard) { const i = +shard[1] - 1, n = +shard[2]; for (let j = keys.length - 1; j >= 0; j--) if (j % n !== i) keys.splice(j, 1); }
 (async () => {
@@ -23,7 +24,7 @@ if (shard) { const i = +shard[1] - 1, n = +shard[2]; for (let j = keys.length - 
       const total = await p.locator('figure button').count(); let clicked = 0;
       for (let i = 0; i < Math.min(total, 16); i++) { const bt = p.locator('figure button').nth(i); try { if (await bt.isDisabled()) continue; await bt.evaluate(b => b.click(), null, { timeout: 120000 }); clicked++; await p.waitForTimeout(300); } catch (e) { errs.push('click ' + i + ': ' + e.message.split('\n')[0].slice(0, 80)); } }
       await p.waitForTimeout(800);
-      const ok = !errs.length && info.frames > 1 && info.kids > 15 && seen.size > 12;
+      const ok = !errs.length && info.frames > 1 && info.kids > (MIN_MESHES[k] ?? 15) && seen.size > 12;
       if (!ok) fail++;
       console.log(`${ok ? 'ok  ' : 'FAIL'} ${k}: frames ${info.frames}, meshes ${info.kids}, tones ${seen.size}, buttons clicked ${clicked}${errs.length ? ', errors: ' + [...new Set(errs)].slice(0, 3).join(' | ') : ''}`);
     } catch (e) { fail++; console.log(`FAIL ${k}: ${e.message.split('\n')[0]}`); }

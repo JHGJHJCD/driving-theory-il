@@ -4,8 +4,8 @@ const BCP = { he: 'he', en: 'en', ru: 'ru', fr: 'fr', es: 'es' };
 const synth = () => ('speechSynthesis' in self ? speechSynthesis : null);
 const browserVoice = lang => (synth()?.getVoices() || []).find(v => v.lang?.toLowerCase().startsWith(BCP[lang])) || null;
 const SR = 24000, PIECE = 600, MAX_PIECE = 1000;      // piece sizes in characters; the helper accepts up to 1200
-let gemini = false;                                   // does the helper answer and hold a key?
-fetch('api/speak/ping', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { gemini = !!j?.gemini; }).catch(() => {});
+let gemini = false;                                   // does the helper answer and hold a key? (only serve.py on port 8765 has it)
+if (location.port === '8765') fetch('api/speak/ping', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { gemini = !!j?.gemini; }).catch(() => {});
 let ctx = null, ctl = null, gen = 0, live = false, srcs = [], finish = null;
 
 export const voiceFor = lang => (gemini ? { name: 'Gemini' } : browserVoice(lang));
