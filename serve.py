@@ -94,6 +94,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         origin = self.headers.get('Origin')
         return host in HOSTS and (origin is None or origin == f'http://{host}')
 
+    def end_headers(self):                      # tells the page this helper is here, so it asks for /api/speak/ping only when it exists
+        self.send_header('Set-Cookie', 'theoryHelper=1; Path=/; SameSite=Strict')
+        super().end_headers()
+
     def do_GET(self):
         if self.path == '/api/speak/ping':
             if not self._same_origin():
