@@ -26,6 +26,8 @@ async function load(p) {
   }
 }
 const go = async (p, hash) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForTimeout(250); };
+// v1.28: a lesson's view / text-size controls live in its 'display options' menu (<details id=lopt>) – open it before using them
+const lmenu = async p => { if (await p.locator('#lopt:not([open]) > summary').count()) await p.click('#lopt > summary'); };
 const text = p => p.evaluate(() => document.getElementById('app').innerText);
 // no test hook in the app: state is read from localStorage, correct answers from the published data files
 const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('theoryIL.state') || 'null') || {});
@@ -279,9 +281,9 @@ async function run(prof, opts) {
     await axe(p, 'lesson-steps', prof);
     // v1.21 (1e): A−/A+ text size – larger body text, remembered after reload, ≥44px buttons, bounded, back to normal
     { const fs = () => p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.lstep p, .lstep li')).fontSize));
-      const f0 = await fs(), bb = await p.locator('#fs-up').boundingBox();
+      await lmenu(p); const f0 = await fs(), bb = await p.locator('#fs-up').boundingBox();
       await p.click('#fs-up'); await p.waitForTimeout(80); const f1 = await fs();
-      await p.reload(); await p.waitForSelector('.lstep'); const f2 = await fs(), lv = (await S(p)).profile.fsz;
+      await p.reload(); await p.waitForSelector('.lstep'); const f2 = await fs(), lv = (await S(p)).profile.fsz; await lmenu(p);
       for (let k = 0; k < 6; k++) if (!(await p.isDisabled('#fs-up'))) await p.click('#fs-up');
       const top = await p.isDisabled('#fs-up') && /גודל 5 מתוך 5/.test(await p.textContent('#fs-val'));
       const wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);

@@ -617,3 +617,4 @@ line.vz-span { stroke: #f3a712; stroke-width: 6; fill: none; }
 .covfold:not([open]) { padding-bottom: 4px; }
 .lgroup > .lessons { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
 .lgroup .lessons li > a, .lgroup .lessons li > div { height: 100%; box-sizing: border-box; padding: 9px 12px; }
+@media (max-width: 699px) { .lgt { display: grid; grid-template-columns: 1fr auto; } .lgt .lgn { grid-column: 2; grid-row: 1; } .lgt .lgmeta { grid-column: 1 / -1; } }
