@@ -197,8 +197,8 @@ export function makeLearn(ctx) {
     const groups = grouped(ls).map(([g, is]) => { const m = is.filter(i => sts[i].mastered).length, r = is.filter(i => sts[i].read).length, mins = is.reduce((a, i) => a + info[i].min, 0);
       return h('details', { class: 'lgroup' + (r === is.length ? ' done' : ''), 'data-group': g, open: is.some(i => openAt.has(i)) },
         h('summary', {},
-          h('span', { class: 'lgt' }, h('h2', { class: 'h3', id: 'lg-' + g, text: t('lg.' + g) }), h('span', { class: 'lgn', 'aria-hidden': 'true', text: r + '/' + is.length })),
-          h('span', { class: 'small muted lgmeta', id: 'lgm-' + g, text: t('ln.grpMeta', is.length, r, m, mins) }),
+          h('span', { class: 'lgt' }, h('h2', { class: 'h3', id: 'lg-' + g, text: t('lg.' + g) }),
+            h('span', { class: 'small muted lgmeta', id: 'lgm-' + g, text: t('ln.grpMeta', is.length, r, m, mins) }), h('span', { class: 'lgn', 'aria-hidden': 'true', text: r + '/' + is.length })),
           h('span', { class: 'stbar lgbar', role: 'progressbar', 'aria-labelledby': 'lg-' + g, 'aria-describedby': 'lgm-' + g, 'aria-valuemin': '0', 'aria-valuemax': String(is.length), 'aria-valuenow': String(r) },
             h('span', { class: 'stfill', style: { width: (100 * r / is.length) + '%' } }))),
         h('ol', { class: 'lessons' }, is.map(item)),

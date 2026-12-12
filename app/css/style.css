@@ -498,7 +498,11 @@ line.vz-span { stroke: #f3a712; stroke-width: 6; fill: none; }
 .sx b { font-size: 1.15em; } .sx span, .sx .frz { color: var(--muted); font-size: .85em; }
 .sx.goal { gap: 8px; } .sx.lvl { flex-wrap: wrap; }
 .sx.lvl .bar { flex-basis: 100%; height: 6px; }
-@media (max-width: 560px) { .strip { gap: 6px 10px; padding: 8px 10px; } .sx.goal { order: 3; flex-basis: 100%; } }
+@media (max-width: 560px) {
+  .strip { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 6px; padding: 8px 6px; align-items: start; }
+  .sx, .sx.lvl { flex-direction: column; justify-content: flex-start; gap: 1px; text-align: center; }
+  .sx.lvl .bar { flex-basis: auto; width: 80%; } .sx.goal { order: 0; flex-basis: auto; } .sx span { font-size: .75em; line-height: 1.25; } .sx .frz { display: none; }
+}
 .home .drive { padding: 8px 14px 10px; margin: 0 0 12px; }
 .drv-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .drv-h h2 { margin: 4px 0; font-size: 1.15em; }
@@ -538,14 +542,14 @@ line.vz-span { stroke: #f3a712; stroke-width: 6; fill: none; }
   .nav a .ic { width: 1.4em; height: 1.4em; }
   body:has(#nav:not([hidden])) .toast, body:has(#nav:not([hidden])) .update { inset-inline-start: calc(var(--rail) + 16px); }
   /* measure: prose and question cards stay near 70-75 characters; grids keep the full width */
-  .screen > p, .screen > ul, .screen > ol, .screen > .lead, .screen > .notice, .screen > .qcard, .screen > .answers { max-width: 740px; }
-  .screen:has(.qcard) { max-width: 760px; margin-inline: auto; }
-  .screen:has(.lstep) { max-width: 800px; margin-inline: auto; }
-  .screen:has(.qcard) > .qcard { max-width: none; }
+  body:has(#nav:not([hidden])) .screen > p, body:has(#nav:not([hidden])) .screen > ul, body:has(#nav:not([hidden])) .screen > ol, body:has(#nav:not([hidden])) .screen > .lead, body:has(#nav:not([hidden])) .screen > .notice { max-width: 740px; }
+  body:has(#nav:not([hidden])) .screen:has(.qcard) { max-width: 760px; margin-inline: auto; }
+  body:has(#nav:not([hidden])) .screen:has(.lstep) { max-width: 800px; margin-inline: auto; }
   .qcard.has-img { display: block; }
   .qcard.has-img > .qimg { max-height: 300px; margin-top: 8px; }
   .qcard p, .qcard .answers, .explain, .lbody p, .lstep .lbody p, .lstep .rules li { max-width: 72ch; }
 }
+@media print { body:has(#nav:not([hidden])) { padding-inline-start: 0; } body:has(#nav:not([hidden])) main { padding-top: 0; } .screen:has(.qcard), .screen:has(.lstep) { max-width: none; } }
 
 /* --- lesson page and lessons list --- */
 /* v1.28 lesson page: one header row (back · title · read aloud · display options), one slim progress line, then the content */
@@ -595,12 +599,12 @@ line.vz-span { stroke: #f3a712; stroke-width: 6; fill: none; }
 .lgroup > summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .lgroup > summary:hover { background: var(--surface2); }
 .lgroup[open] > summary { border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
-.lgt { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.lgt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
 .lgroup .lgt h2 { margin: 0; font-size: 1.05em; }
-.lgn { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lgn { margin-inline-start: auto; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lgroup.done .lgn { color: var(--ok); }
-.lgroup .lgmeta { display: block; margin: 0; }
-.lgroup .lgbar { display: block; height: 6px; margin: 4px 0 2px; }
+.lgroup .lgmeta { margin: 0; }
+.lgroup .lgbar { display: block; height: 6px; margin: 2px 0 0; }
 .lgroup > .lessons { padding: 10px 10px 0; margin: 0; }
 .lgroup .lessons li > a, .lgroup .lessons li > div { box-shadow: none; border: 1px solid var(--line); }
 .lgroup > .row { padding: 0 10px 10px; margin: 8px 0 0; }
@@ -611,3 +615,5 @@ line.vz-span { stroke: #f3a712; stroke-width: 6; fill: none; }
 .covfold[open] > summary::after { transform: rotate(-135deg); }
 .covfold > summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .covfold:not([open]) { padding-bottom: 4px; }
+.lgroup > .lessons { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.lgroup .lessons li > a, .lgroup .lessons li > div { height: 100%; box-sizing: border-box; padding: 9px 12px; }

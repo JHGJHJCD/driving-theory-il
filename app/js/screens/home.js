@@ -68,7 +68,7 @@ export function home() {
         h('a', { href: '#/exam' }, h('span', { class: 'flagdot' }, icon('flag')),
           h('span', { class: 'stop-t' }, h('b', { text: t('home.finish') }), h('small', { text: t('home.examD', EXAM.n, EXAM.min) }))))),
     h('div', { class: 'wk' },
-      h('p', { class: 'small muted', id: 'wk-list', text: ws.length ? t('wk.list', ws.map(wName).join(' · ')) : t('wk.none') }),
+      fresh ? null : h('p', { class: 'small muted', id: 'wk-list', text: ws.length ? t('wk.list', ws.map(wName).join(' · ')) : t('wk.none') }),
       ws.length || due ? h('div', { class: 'row tight' },
         ws.length ? link(t('wk.start'), '#/practice/weak', 'btn small ghost', 'flag') : null,
         due ? link(t('home.review') + ' · ' + t('home.reviewD', due), '#/review', 'btn small ghost', 'repeat') : null) : null,
