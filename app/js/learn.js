@@ -7,7 +7,7 @@ import * as st from './store.js';
 import * as tts from './tts.js';
 import { VIZ } from './viz.js';
 import { buildSteps, minutes, firstLine, partStarts, partOf, grouped } from './steps.js';
-let L = null, SRC = {}, FUN = {};
+let L = null, SRC = {}, FUN = {}, outsideOn = false;
 export const QC_N = 3;
 export const QUIZ_N = 6, MASTER_PCT = 80;
 export async function loadLessons(getJSON) {
@@ -322,8 +322,7 @@ export function makeLearn(ctx) {
         rateSel ? h('p', { class: 'lo-l' }, h('label', { for: 'lo-rate', text: t('set.rate') })) : null, rateSel,
         h('p', { class: 'small muted' }, h('span', { class: 'lstate', text: stateTxt() })), rtime));
     menu.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { e.preventDefault(); menu.open = false; menu.querySelector('summary').focus(); } });
-    const outside = e => { if (!menu.isConnected || !menu.open) return document.removeEventListener('pointerdown', outside); if (!menu.contains(e.target)) menu.open = false; };
-    menu.addEventListener('toggle', () => { if (menu.open) document.addEventListener('pointerdown', outside); });
+    if (!outsideOn) { outsideOn = true; document.addEventListener('pointerdown', e => { const m = document.querySelector('#lopt[open]'); if (m && !m.contains(e.target)) m.open = false; }); }   // a tap outside closes the menu
     const h1slot = h('span');
     const head = [
       h('div', { class: 'lhead' }, h('a', { class: 'btn small ghost lback', href: '#/learn', title: t('ln.back') }, icon(uiLang() === 'he' ? 'arrowE' : 'arrowS'), h('span', { class: 'sr-only', text: t('ln.back') })),
