@@ -8,7 +8,9 @@ const IMGS = self.IMGS || {};
 const imgKey = path => { const k = path.replace(/^.*?(img\/q\/)/, '$1'); return IMGS[k] ? new URL(k + '?h=' + IMGS[k], self.registration.scope).href : null; };
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'fonts/rubik.woff2',
-  'js/app.js', 'js/ui.js', 'js/store.js', 'js/backup.js', 'js/i18n.js', 'js/tts.js', 'js/version.js', 'js/elig.js', 'js/learn.js', 'js/steps.js', 'js/viz.js', 'js/sfx.js', 'js/fun.js', 'js/viz3d.js', 'js/kit3d.js', 'js/legacy3d.js', 'vendor/three.module.min.js', 'img/hero.svg',
+  'js/app.js', 'js/core.js', 'js/ui.js', 'js/store.js', 'js/backup.js', 'js/i18n.js', 'js/tts.js', 'js/version.js', 'js/elig.js', 'js/learn.js', 'js/steps.js', 'js/viz.js', 'js/sfx.js', 'js/fun.js', 'js/viz3d.js', 'js/kit3d.js', 'js/legacy3d.js', 'vendor/three.module.min.js', 'img/hero.svg',
+  'js/screens/onboard.js', 'js/screens/home.js', 'js/screens/learn.js', 'js/screens/practice.js', 'js/screens/signs.js', 'js/screens/review.js',
+  'js/screens/session.js', 'js/screens/search.js', 'js/screens/exam.js', 'js/screens/stats.js', 'js/screens/settings.js', 'js/screens/about.js',
   'data/q.he.json', 'data/manifest.json', 'data/lessons.json', 'data/sources.json', 'data/coverage.json', 'data/signs.json', 'data/fun.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];

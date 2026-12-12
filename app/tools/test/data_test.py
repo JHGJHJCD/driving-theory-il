@@ -6,6 +6,8 @@ import sys, json, os, re
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 J = lambda *p: json.load(open(os.path.join(R, *p), encoding='utf-8'))
 T = lambda *p: open(os.path.join(R, *p), encoding='utf-8').read()
+# the app's screens are split over js/app.js, js/core.js and js/screens/*.js: checks on 'the app code' read all of them
+APPJS = lambda: ''.join(T('js', f) for f in ['app.js', 'core.js'] + sorted('screens/' + x for x in os.listdir(os.path.join(R, 'js', 'screens')) if x.endswith('.js')))
 fails = []
 def ok(c, msg):
     print(('  ok   ' if c else '  FAIL ') + msg)
@@ -199,7 +201,7 @@ ok(any('TR:188' in str(x) for x in RS('tractor')), 'v1.4: tractor lesson teaches
 ok(len(LB['taxi']['mnem']) >= 2 and len(LB['taxi']['ex']) >= 3, 'v1.4: taxi lesson has a memory aid and bank examples')
 ok(all(l['ex'] for l in L if set(l['cls']) & {'B', 'A'}), 'v1.9: every B/A lesson has a worked bank example')
 ok(any('313' in str(x) and 'אחורית' in r['t'] for r in LB['heavy2']['rules'] for x in [r['s']] + r.get('also', [])) or any('313(ב)' in str(r['s']) for r in LB['heavy2']['rules']), 'v1.4: heavy2 teaches the 313(ב) rear overhang')
-ok('gov_terms_of_use' in T('js', 'app.js') and 'gov_terms_of_use' in T('LICENSE-DATA.md') and 'שימוש הוגן' in T('LICENSE-DATA.md'), 'gov.il reuse terms in About + LICENSE-DATA.md')
+ok('gov_terms_of_use' in APPJS() and 'gov_terms_of_use' in T('LICENSE-DATA.md') and 'שימוש הוגן' in T('LICENSE-DATA.md'), 'gov.il reuse terms in About + LICENSE-DATA.md')
 ok(SG['q'].get('592') == ['504'], 'Q592 → sign 504 (white + yellow arrow)')
 
 # 5b. v1.6: B / A coverage – every pool question is taught or listed in docs/NO_SOURCE_B_A.md with its search
@@ -223,7 +225,7 @@ ok(f"const VERSION = '{v}'" in sw, f'sw.js VERSION = js/version.js ({v})')
 ok(all(f'data/{f}.json' in sw for f in ('q.he', 'lessons', 'sources', 'coverage', 'signs')), 'SW precaches the data files the app needs offline')
 
 # v1.8.0: the site never claims "1,200 questions" (the bank has 1,801); it says it is unofficial and that no course is required
-UI = T('js', 'i18n.js') + T('js', 'app.js') + T('index.html') + ''.join(T('docs', f) for f in os.listdir(os.path.join(R, 'docs')) if f.endswith('.md'))
+UI = T('js', 'i18n.js') + APPJS() + T('index.html') + ''.join(T('docs', f) for f in os.listdir(os.path.join(R, 'docs')) if f.endswith('.md'))
 ok(not re.search(r'1[,.]?200\s*(שאלות|questions)', UI), 'no "1,200 questions" claim in UI or docs')
 I18 = T('js', 'i18n.js')
 ok(I18.count("'ab.course'") == 2 and 'אתר לא רשמי' in I18 and 'Unofficial site' in I18 and '203(א)' in I18, 'unofficial-site / no-course note in he and en')
@@ -265,7 +267,7 @@ CA = J('docs', 'coverage_after.json'); CJ = J('data', 'coverage.json')['tot']
 TBC = J('data', 'coverage.json')['tb']; LDT = T('LICENSE-DATA.md')
 ok(f"{TBC[0]} of the {TBC[1]} lesson rules cite it; {TBC[2]} excerpts from {TBC[3]} of its 170 pages" in LDT and f"about {TBC[4]} %" in LDT,
    f'v1.10: LICENSE-DATA textbook counts match the build ({TBC})')
-ok("'ab.tbookText', ...(COV?.tb" in T('js', 'app.js') and I18.count('{0}') >= 2 and 'רוב הכללים' not in I18, 'v1.10: About textbook counts are computed, not "most rules"')
+ok("'ab.tbookText', ...(COV?.tb" in APPJS() and I18.count('{0}') >= 2 and 'רוב הכללים' not in I18, 'v1.10: About textbook counts are computed, not "most rules"')
 ok('GitHub Pages' in I18 and I18.count('IP') >= 2 and "'ln.why'" in I18 and 'במבחן אין הסברים' in I18, 'v1.10: About privacy names GitHub Pages logging; law text says practice shows "Why?"')
 ok(all(len(v) == 12 and v[6] <= v[1] and v[8] <= v[7] and v[10] <= v[9] for v in CJ.values()), 'v1.10/1.11: app coverage table carries the without-bank-sourced figure (<= full) and partial / shown with bank answer')
 ok(all(CA['class'][c]['full_nobank_pct'] <= CA['class'][c]['full_pct'] and CA['class'][c]['full_bank_sourced'] >= 0 for c in CA['class']), 'v1.10: per-class without-bank-sourced figure recorded')
@@ -298,12 +300,12 @@ ok(JL.count('opts(v)') >= 3 and "'ln.okb'" in I18 and I18.count("'ln.okb'") == 2
 ok(CFQ['978']['v'] == 'full' and 'signs#d702' in CFQ['978']['rule'] and CFQ['985']['v'] == 'partial' and CFQ['1464']['v'] == 'partial'
    and not {'978', '985', '1464'} & set(NS['q']), 'v1.11 (review #8): Q978 taught (sign 702 + light sequence), Q985 and Q1464 partial, none listed as no-source')
 ok(CFQ['1506']['rule'] == ['heavy2#r24'] and CFQ['1322']['rule'] == ['heavy2#r22'] and CFQ['1393']['rule'] == ['heavy2#r17'], 'v1.11 (review #8): C/C1 citations 1506, 1322, 1393 point at the unit that teaches the answer')
-ok('ובאופנוע (A) הכיסוי חלקי' not in I18 and I18.count('{0}.') >= 2 and 'אף רישיון אינו מכוסה במלואו' in I18 and "t('ab.covText', [" in T('js', 'app.js'), 'v1.11 (review #8): About says every class is partial and gives computed per-class full figures')
+ok('ובאופנוע (A) הכיסוי חלקי' not in I18 and I18.count('{0}.') >= 2 and 'אף רישיון אינו מכוסה במלואו' in I18 and "t('ab.covText', [" in APPJS(), 'v1.11 (review #8): About says every class is partial and gives computed per-class full figures')
 ok(not [x['q'] for l in LJ['lessons'] for x in l['ex'] if x['s'].startswith('Q:') or any(a.startswith('Q:') for a in x.get('also', []))], 'v1.11 (review #8): no worked example is sourced from a bank question (signs#x0 re-based on sign table 135/306)')
 _LB = {l['id']: l for l in LJ['lessons']}
 ok(any('אור מהבהב צהוב' in r['t'] and 'מחווני הכיוון' in r['t'] for r in _LB['bus']['rules']) and not any('אורות מצוקה' in r['t'] for r in _LB['bus']['rules']) and 'אורות מצוקה' not in _LB['bus']['ex'][0]['t'], 'v1.11 (review #8): bus TR 70 rule restates 70(ב)(1) (amber flasher or all indicators), not "hazard lights"')
 ok(any('בבלם ובמצמד' in r['t'] for r in _LB['blind']['rules']), 'v1.11 (review #8): blind stopping-steps rule follows the textbook wording (brake and clutch)')
-_CSS = T('css', 'style.css'); _APP = T('js', 'app.js')
+_CSS = T('css', 'style.css'); _APP = APPJS()
 ok('.tbl.cov td::before { content: attr(data-label)' in _CSS and "'data-label': t(COVH[k + 1]) }, h('bdi'" in _APP and 'pc(nb)' in _APP, 'v1.11 (review #8): About coverage table stacks as labelled cards at phone widths; percentages one decimal')
 _np = lambda x: re.sub(r'[\s.,:;\-–״"\'()]+', '', x)
 _EXBA = [(l['id'], x) for l in LJ['lessons'] if 'B' in l['cls'] or 'A' in l['cls'] for x in l['ex']]
@@ -575,7 +577,7 @@ _about = re.sub(r'\{(\d)\}', lambda m: _args[int(m[1])], _EN[1]) if _EN else ''
 ok(bool(_about) and _about in CM, f'v1.16: About class-B headline equals the COVERAGE.md headline ({_about[:90]}…)')
 ok(_E.get('B_strict') == CA['class']['B']['strict_pct'] and _E.get('B_full') == CA['class']['B']['full_pct'] and _CJ['tot']['B'][1] == _E['B_full'] and _CJ['tot']['B'][2] == _E['B_strict']
    and _E['B_lo'] <= _E['B_est'] <= _E['B_hi'] < _E['B_full'] and _E['B_strict'] < _E['B_lo'], 'v1.16: coverage.json estimate matches the class-B totals (strict < estimate range < full as judged)')
-_AJ = open(os.path.join(R, 'js', 'app.js'), encoding='utf-8').read()
+_AJ = APPJS()
 # v1.21 (Part 2): the 'מה האתר מכסה' panel numbers for B and A – counts add up to the pool, match the coverage report,
 # none untaught, an A estimate inside its own range below full, and every B/A bank question reachable in practice/exam and a lesson quiz
 _QH = J('data', 'q.he.json'); _QH = _QH if isinstance(_QH, list) else _QH.get('questions', _QH)
@@ -956,7 +958,7 @@ _bk = open(os.path.join('js', 'backup.js'), encoding='utf-8').read()
 ok('raw.kn' in _bk and 'raw.fc' in _bk, "backup keeps v1.22 'I know' ticks (kn) and flashcard boxes (fc)")
 # v1.22.1: signs are chosen by picture – no number input anywhere, and the family shape hints are the bank's own answers
 import glob as _g, re as _re
-_js = {f: open(f, encoding='utf-8').read() for f in _g.glob('js/*.js')}
+_js = {f: open(f, encoding='utf-8').read() for f in _g.glob('js/*.js') + _g.glob('js/screens/*.js')}
 ok(not [f for f, t in _js.items() if _re.search(r"type: ?'number'|inputmode: ?'numeric'|הקלידו מספר", t)], 'v1.22.1: no number input / "type a sign number" prompt in the app')
 _vz = _js['js/viz.js']; _ph = _re.search(r"id: 'vz-sd'[^}]*placeholder: '([^']*)'", _vz)
 ok(_ph and not _re.search(r'\d', _ph.group(1)), 'v1.22.1: dictionary placeholder suggests a word, not a sign number')
