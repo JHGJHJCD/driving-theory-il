@@ -509,7 +509,7 @@ line.vz-span { stroke: #f3a712; stroke-width: 6; fill: none; }
 .ready { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-bg); border-radius: 999px; padding: 4px 12px; font-size: .9em; }
 .ready .ic { width: 1.1em; height: 1.1em; } .ready b { font-size: 1.1em; }
 .drv-s { margin: 0 0 4px; }
-.home .road { margin: 4px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2px 10px; }
+.home .road { margin: 4px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 2px 10px; }
 .home .road::before, .home .road::after { content: none; }
 .home .stop a { min-height: 52px; gap: 10px; padding: 4px 6px; }
 .home .stop.cur a { background: var(--surface2); }

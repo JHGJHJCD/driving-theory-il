@@ -289,7 +289,7 @@ async function run(prof, opts) {
       const wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
       for (let k = 0; k < 6; k++) if (!(await p.isDisabled('#fs-dn'))) await p.click('#fs-dn');
       const bottom = await p.isDisabled('#fs-dn');
-      await p.click('#fs-up'); await p.waitForTimeout(80);
+      await p.click('#fs-up'); await p.waitForTimeout(80); await p.keyboard.press('Escape');   // closes the display-options menu
       ok(f1 > f0 * 1.1 && Math.abs(f2 - f1) < 0.5 && lv === 2 && bb.height >= 44 && bb.width >= 44 && top && bottom && wide && Math.abs(await fs() - f0) < 0.5 && (await S(p)).profile.fsz === 1,
         `text size A−/A+: ${f0}px → ${f1}px, kept after reload, 5 levels bounded, no overflow at the largest, back to ${await fs()}px`); }
     await p.click('.stnav .stnext'); await p.waitForTimeout(150);
@@ -329,7 +329,7 @@ async function run(prof, opts) {
         `parts (${LL.id}, ${LL.rules.length} rules): ${P} parts, part buttons ≥44px, jump to part 2 moves focus, the end of part 1 says so and offers 'לחלק 2'`);
       await axe(p, 'lesson-parts', prof); }
     await go(p, '#/learn/' + L0.id); await p.waitForSelector('.lstep');
-    await p.click('.seg [data-view="full"]'); await p.waitForSelector('.lsec');
+    await lmenu(p); await p.click('.seg [data-view="full"]'); await p.waitForSelector('.lsec');
     ok((await S(p)).profile.lnv === 'full' && await p.getAttribute('.seg [data-view="full"]', 'aria-pressed') === 'true' && await p.locator('.lstep').count() === 0, 'view switch: "הכול בעמוד אחד" shows the whole lesson and is remembered'); }
   await go(p, '#/learn/' + LB[2].id); await p.waitForSelector('.lsec');
   ok((await p.evaluate(() => location.hash)) === '#/learn/' + LB[2].id + '/peek' && /מצב קריאה/.test(await text(p)) && await p.locator('.lend a.btn.primary').count() === 0, 'direct link to a locked lesson opens the read-only preview');
@@ -452,7 +452,7 @@ async function run(prof, opts) {
     ok(!bad.length, `all ${LB.length} B lessons: diagrams + text alternative + axe clean ${bad.join(' ')}`); }
   // v1.21: every B and A lesson step by step – no rule, diagram, example or bank question lost; words per card measured; axe on each first card
   { const keep = await p.evaluate(() => localStorage.getItem('theoryIL.state'));   // (view 'full' – restored after the walk)
-    await go(p, '#/learn/' + LB[0].id); await p.waitForSelector('.lsec'); await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep');
+    await go(p, '#/learn/' + LB[0].id); await p.waitForSelector('.lsec'); await lmenu(p); await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep');
     const LBA = LJ.lessons.filter(l => l.cls.includes('B') || l.cls.includes('A')), bad = [], per = [], nst = [], BIG = [];
     for (const l of LBA) { await go(p, '#/learn/' + l.id + '/peek'); await p.waitForSelector('.lstep');
       const N = +(/מתוך (\d+)/.exec(await p.textContent('#st-pos')) || [0, 1])[1]; nst.push(N);
@@ -523,13 +523,13 @@ async function run(prof, opts) {
   await go(p, '#/home'); await axe(p, 'home-en', prof);
   // v1.21: the restored backup keeps the lesson view the profile had (lnv) – switch back to steps if it was 'full'
   await go(p, '#/learn/' + LB[0].id); await p.waitForSelector('.lstep, .lsec');
-  if (await p.locator('.lstep').count() === 0) { await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep'); }
+  if (await p.locator('.lstep').count() === 0) { await lmenu(p); await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep'); }
   ok(/Hebrew only/.test(await text(p)) && await p.getAttribute('.lbody', 'dir') === 'rtl', 'English UI: lesson flagged Hebrew-only, body stays RTL');
   await axe(p, 'lesson-en', prof);
   await go(p, '#/settings/display'); await p.selectOption('#su', 'he'); await p.selectOption('#st', 'dark'); await p.waitForTimeout(300);
   await go(p, '#/home'); await axe(p, 'home-dark', prof);
   await go(p, '#/learn/' + LB[1].id); await p.waitForSelector('.lstep'); await axe(p, 'lesson-steps-dark', prof);
-  await p.click('[data-view=full]'); await p.waitForSelector('.viz'); await axe(p, 'lesson-dark', prof);
+  await lmenu(p); await p.click('[data-view=full]'); await p.waitForSelector('.viz'); await axe(p, 'lesson-dark', prof);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'lesson page: no horizontal overflow');
   await go(p, '#/exam'); await p.click('.btn.primary.big'); await p.waitForSelector('#timer'); await axe(p, 'exam-dark', prof);
   dialogAnswer = true; await go(p, '#/home');
@@ -546,9 +546,9 @@ async function run(prof, opts) {
   await go(p, '#/signs/go'); await p.waitForSelector('.qcard .qimg'); await p.waitForFunction(() => document.querySelector('.qcard .qimg').complete);
   ok(await p.evaluate(() => document.querySelector('.qcard .qimg').naturalWidth > 100), 'works offline (shell + images)');
   await go(p, '#/learn/' + LB[0].id); await p.waitForSelector('.lstep, .lsec', { timeout: 5000 }).catch(() => {});
-  if (await p.locator('.lstep').count() === 0 && await p.locator('[data-view=steps]').count()) { await p.click('[data-view=steps]'); await p.waitForSelector('.lstep', { timeout: 5000 }).catch(() => {}); }
+  if (await p.locator('.lstep').count() === 0 && await p.locator('[data-view=steps]').count()) { await lmenu(p); await p.click('[data-view=steps]'); await p.waitForSelector('.lstep', { timeout: 5000 }).catch(() => {}); }
   const stOff = await p.locator('.lstep').count() === 1 && /\d/.test(await p.textContent('#st-pos').catch(() => ''));
-  if (await p.locator('[data-view=full]').count()) await p.click('[data-view=full]');
+  if (await p.locator('[data-view=full]').count()) { await lmenu(p); await p.click('[data-view=full]'); }
   await p.waitForSelector('.viz', { timeout: 5000 }).catch(() => {});
   ok(stOff && await p.locator('.viz').count() > 0 && await p.locator('.rules li').count() === LB[0].rules.length, 'lessons + diagrams work offline');
   await ctx.setOffline(false);
