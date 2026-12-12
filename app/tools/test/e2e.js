@@ -120,7 +120,7 @@ async function run(prof, opts) {
   await p.click('a[href="#/review/go"], a[href="#/review/all"]'); await p.waitForSelector('.answers .ans');
   ok(true, 'review session starts'); await go(p, '#/home');
   // v1.22: 'תרגול יומי' – 10 questions, the questions missed today come first; 'תרגל את החלשים' – from the learner's own weakest lesson
-  { await go(p, '#/home'); await p.waitForSelector('#dy-mix'); const s0 = await S(p), wrong = Object.entries(s0.q).filter(([, r]) => r[2] > r[3] && r[0] < 3).map(([k]) => +k);
+  { await go(p, '#/home'); await p.waitForSelector('#dy-mix', { state: 'attached' }); const s0 = await S(p), wrong = Object.entries(s0.q).filter(([, r]) => r[2] > r[3] && r[0] < 3).map(([k]) => +k);
     const nd = +((await p.textContent('#dy-mix')).match(/(\d+) לחזרה/) || [])[1];
     ok(/^10 שאלות להיום/.test(await p.textContent('#dy-mix')) && nd >= wrong.length && /חוזרת אחרי יום, 3 ימים ושבוע/.test(await p.textContent('#dy-mix')) && (/אחרי עוד כמה תשובות/.test(await p.textContent('#wk-list')) ? await p.locator('a[href="#/practice/weak"]').count() === 0 : await p.locator('a[href="#/practice/weak"]').count() === 1 && /%\)/.test(await p.textContent('#wk-list'))),
       `home: daily practice card (10 questions, ${nd} due incl. ${wrong.length} missed); weak-spots block consistent with own answers`);
@@ -209,7 +209,7 @@ async function run(prof, opts) {
     ok(Object.keys(s.q).length === nq0, 'unanswered exam questions not recorded as mistakes'); }
   ok(/לא נענו/.test(await text(p)), 'unanswered note on result');
   // stats / parent / about / settings
-  for (const r of ['stats', 'parent', 'about', 'settings']) { await go(p, '#/' + r); await p.waitForSelector('h1'); await axe(p, r, prof); }
+  for (const r of ['stats', 'parent', 'about', 'settings', 'settings/display', 'settings/sound', 'settings/backup', 'settings/reset']) { await go(p, '#/' + r); await p.waitForSelector('h1'); await axe(p, r, prof); }
   await p.evaluate(() => { const e = document.getElementById('toast'); e.textContent = 'בדיקה'; e.classList.add('show'); }); await p.waitForTimeout(450); await p.evaluate(AXE);
   ok(!(await p.evaluate(() => axe.run(document.getElementById('toast'), { runOnly: ['color-contrast'] }).then(r => r.violations.length))), 'toast contrast');
   await p.evaluate(() => document.getElementById('toast').classList.remove('show'));
@@ -474,23 +474,23 @@ async function run(prof, opts) {
   await go(p, '#/parent'); ok(new RegExp(`שיעורים שנשלטו\\s*1/${LB.length}`).test(await text(p)), 'parent view lists lessons mastered');
   await go(p, '#/stats'); ok(/שיעורים שנשלטו/.test(await text(p)), 'readiness hint mentions lessons');
   // backup code → reset → restore → undo
-  await go(p, '#/settings');
+  await go(p, '#/settings/backup');
   await p.click('#bk-code'); await p.waitForSelector('.codeout textarea');
   const code = await p.inputValue('.codeout textarea'); ok(/^TH1U?-[\w-]+-[0-9a-f]{4}$/.test(code), 'backup code generated');
   ok(!(await META(p)).lastBackup, 'generating a code alone does not count as a backup');
   await p.click('#bk-copy'); await p.waitForTimeout(200);
   ok(!!(await META(p)).lastBackup, 'copying the code counts as a backup');
   const before = JSON.stringify((await S(p)).q);
-  await p.click('.card.danger .btn'); await p.waitForSelector('a[href="#/onboard/1"]');
+  await go(p, '#/settings/reset'); await p.click('.card.danger .btn'); await p.waitForSelector('a[href="#/onboard/1"]');
   ok(!(await S(p)).profile, 'reset → welcome');
-  await go(p, '#/settings'); await p.fill('#codein', code.slice(0, -1) + (code.endsWith('0') ? '1' : '0'));
+  await go(p, '#/settings/backup'); await p.fill('#codein', code.slice(0, -1) + (code.endsWith('0') ? '1' : '0'));
   await p.click('#bk-restore'); await p.waitForTimeout(300);
   ok(/לא שלם|פגום/.test(await p.textContent('#toast')), `corrupted code rejected (${await p.textContent('#toast')})`);
   await p.fill('#codein', code); await p.click('#bk-restore'); await p.waitForSelector('.drive');
   ok(JSON.stringify((await S(p)).q) === before, 'restore from code: same progress');
   ok((await S(p)).les?.[LB[0].id]?.[1] === 100, 'restore from code keeps lesson progress');
   ok(Object.keys((await S(p)).fc || {}).length >= 2, 'restore from code keeps sign-flashcard ratings');
-  await go(p, '#/settings'); await p.waitForSelector('.card#backup');
+  await go(p, '#/settings/backup'); await p.waitForSelector('.card#backup');
   ok(await p.isVisible('#bk-undo'), 'undo restore offered');
   // file export → import (sanitised)
   await p.evaluate(() => { const m = JSON.parse(localStorage.getItem('theoryIL.meta')); delete m.lastBackup; localStorage.setItem('theoryIL.meta', JSON.stringify(m)); });
@@ -507,16 +507,16 @@ async function run(prof, opts) {
   { const s = await S(p); ok(!('<b>' in s.fc) && JSON.stringify(s.fc['101']) === '[0,0,0,0]' && JSON.stringify(s.kn) === '{"signs":[0,2]}', `sanitised import of flashcards + ticks ${JSON.stringify([s.fc['101'], s.kn])}`); }
   { const before = await S(p), j3 = JSON.parse(fs.readFileSync(f, 'utf8')); j3.state.bm = [1801]; j3.state.xp = 7; j3.state.profile.name = 'אחר';
     const f3 = path.join(OUT, 'merge.json'); fs.writeFileSync(f3, JSON.stringify(j3));
-    await go(p, '#/settings'); await p.check('#bk-merge'); await p.setInputFiles('#filein', f3); await p.waitForSelector('.drive');
+    await go(p, '#/settings/backup'); await p.check('#bk-merge'); await p.setInputFiles('#filein', f3); await p.waitForSelector('.drive');
     const s = await S(p); ok(s.bm.includes(1801) && before.bm.every(x => s.bm.includes(x)) && s.xp === 7 && s.profile.name === before.profile.name && Object.keys(s.q).length >= Object.keys(before.q).length, `restore can merge (bookmarks united, profile kept) ${JSON.stringify({ bm: s.bm, xp: s.xp })}`); }
   // translations + UI language + theme
-  await go(p, '#/settings'); await p.selectOption('#sl', 'en'); await p.waitForTimeout(400);
+  await go(p, '#/settings/display'); await p.selectOption('#sl', 'en'); await p.waitForTimeout(400);
   await go(p, '#/practice/signs'); await p.waitForSelector('.qtext');
   const EN = await p.evaluate(() => fetch('data/q.en.json').then(r => r.json()));
   for (let i = 0; i < 9 && !EN[await curId(p)]; i++) { await p.click('.answers .ans >> nth=0'); await p.click('.next'); await p.waitForSelector('.answers .ans:not([disabled])'); }   // skip questions whose translation failed the gate
   ok((await p.getAttribute('.qtext', 'lang')) === 'en' && (await p.getAttribute('.qtext', 'dir')) === 'ltr', 'English question text, LTR inside RTL UI');
   await p.click('.qtools .chip'); ok((await p.getAttribute('.qtext', 'lang')) === 'he', 'toggle to official Hebrew');
-  await go(p, '#/settings'); await p.selectOption('#su', 'en'); await p.waitForTimeout(300);
+  await go(p, '#/settings/display'); await p.selectOption('#su', 'en'); await p.waitForTimeout(300);
   ok((await p.getAttribute('html', 'dir')) === 'ltr' && (await p.getAttribute('html', 'lang')) === 'en', 'English UI is LTR');
   await go(p, '#/home'); await axe(p, 'home-en', prof);
   // v1.21: the restored backup keeps the lesson view the profile had (lnv) – switch back to steps if it was 'full'
@@ -524,7 +524,7 @@ async function run(prof, opts) {
   if (await p.locator('.lstep').count() === 0) { await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep'); }
   ok(/Hebrew only/.test(await text(p)) && await p.getAttribute('.lbody', 'dir') === 'rtl', 'English UI: lesson flagged Hebrew-only, body stays RTL');
   await axe(p, 'lesson-en', prof);
-  await go(p, '#/settings'); await p.selectOption('#su', 'he'); await p.selectOption('#st', 'dark'); await p.waitForTimeout(300);
+  await go(p, '#/settings/display'); await p.selectOption('#su', 'he'); await p.selectOption('#st', 'dark'); await p.waitForTimeout(300);
   await go(p, '#/home'); await axe(p, 'home-dark', prof);
   await go(p, '#/learn/' + LB[1].id); await p.waitForSelector('.lstep'); await axe(p, 'lesson-steps-dark', prof);
   await p.click('[data-view=full]'); await p.waitForSelector('.viz'); await axe(p, 'lesson-dark', prof);
@@ -571,7 +571,7 @@ async function overflowSweep() {
     await p.click('.row .btn.primary'); await p.click('a[href="#/onboard/3"]'); if (await over()) bad.push('onboard3');
     await p.click('.row .btn.primary.big'); await p.waitForSelector('.drive');
     const LJ = await p.evaluate(() => fetch('data/lessons.json').then(r => r.json()));
-    const routes = ['#/home', '#/learn', '#/practice', '#/practice/mix', '#/review', '#/search', '#/bookmarks', '#/signs', '#/signs/go', '#/stats', '#/parent', '#/about', '#/settings', '#/exam',
+    const routes = ['#/home', '#/learn', '#/practice', '#/practice/mix', '#/review', '#/search', '#/bookmarks', '#/signs', '#/signs/go', '#/stats', '#/parent', '#/about', '#/settings', '#/settings/display', '#/settings/sound', '#/settings/backup', '#/settings/reset', '#/exam',
       ...LJ.lessons.filter(l => l.cls.includes('B') || l.cls.includes('A')).map(l => '#/learn/' + l.id + '/peek'), '#/learn/recap/signs', '#/learn/recap/junction', '#/learn/recap/road', '#/signs/cards', '#/signs/cards/txt'];
     const tiny = async () => p.evaluate(() => [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [tabindex="0"]')].filter(e => {
       const r = e.getBoundingClientRect(), cs = getComputedStyle(e); if (!r.width || !r.height || cs.visibility === 'hidden' || e.closest('[hidden]')) return false;
