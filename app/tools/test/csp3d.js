@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
   await p.goto(base); await p.waitForSelector('h1');
   await p.evaluate(() => { localStorage.setItem('theoryIL.state', JSON.stringify({ v: 2, profile: { cls: 'B', lang: 'he', name: 'x' }, q: {}, bm: [], ex: [], xp: 0, days: {}, badges: {}, les: {}, fz: 0, frz: [], kn: {}, fc: {}, created: Date.now() })); localStorage.setItem('theory-il-viz-mode', '2d'); });
   await p.goto(base + '#/learn/priority/peek'); await p.reload();
+  await p.waitForSelector('#lopt > summary'); await p.click('#lopt:not([open]) > summary');   // v1.28: the view modes live in the lesson's display menu
   await p.getByRole('button', { name: 'הכול בעמוד אחד' }).first().click({ timeout: 60000 });
   const btn = p.getByRole('button', { name: 'תלת-ממד' }).first(); await btn.scrollIntoViewIfNeeded(); await btn.click();
   let ready = true; await p.waitForFunction(() => document.querySelector('figure.viz3[data-ready="1"]'), null, { timeout: 180000 }).catch(() => { ready = false; });
