@@ -26,6 +26,8 @@ async function load(p) {
   }
 }
 const go = async (p, hash) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForTimeout(250); };
+// v1.28: a lesson's view / text-size controls live in its 'display options' menu (<details id=lopt>) – open it before using them
+const lmenu = async p => { if (await p.locator('#lopt:not([open]) > summary').count()) await p.click('#lopt > summary'); };
 const text = p => p.evaluate(() => document.getElementById('app').innerText);
 // no test hook in the app: state is read from localStorage, correct answers from the published data files
 const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('theoryIL.state') || 'null') || {});
@@ -120,7 +122,7 @@ async function run(prof, opts) {
   await p.click('a[href="#/review/go"], a[href="#/review/all"]'); await p.waitForSelector('.answers .ans');
   ok(true, 'review session starts'); await go(p, '#/home');
   // v1.22: 'תרגול יומי' – 10 questions, the questions missed today come first; 'תרגל את החלשים' – from the learner's own weakest lesson
-  { await go(p, '#/home'); await p.waitForSelector('#dy-mix'); const s0 = await S(p), wrong = Object.entries(s0.q).filter(([, r]) => r[2] > r[3] && r[0] < 3).map(([k]) => +k);
+  { await go(p, '#/home'); await p.waitForSelector('#dy-mix', { state: 'attached' }); const s0 = await S(p), wrong = Object.entries(s0.q).filter(([, r]) => r[2] > r[3] && r[0] < 3).map(([k]) => +k);
     const nd = +((await p.textContent('#dy-mix')).match(/(\d+) לחזרה/) || [])[1];
     ok(/^10 שאלות להיום/.test(await p.textContent('#dy-mix')) && nd >= wrong.length && /חוזרת אחרי יום, 3 ימים ושבוע/.test(await p.textContent('#dy-mix')) && (/אחרי עוד כמה תשובות/.test(await p.textContent('#wk-list')) ? await p.locator('a[href="#/practice/weak"]').count() === 0 : await p.locator('a[href="#/practice/weak"]').count() === 1 && /%\)/.test(await p.textContent('#wk-list'))),
       `home: daily practice card (10 questions, ${nd} due incl. ${wrong.length} missed); weak-spots block consistent with own answers`);
@@ -209,7 +211,7 @@ async function run(prof, opts) {
     ok(Object.keys(s.q).length === nq0, 'unanswered exam questions not recorded as mistakes'); }
   ok(/לא נענו/.test(await text(p)), 'unanswered note on result');
   // stats / parent / about / settings
-  for (const r of ['stats', 'parent', 'about', 'settings']) { await go(p, '#/' + r); await p.waitForSelector('h1'); await axe(p, r, prof); }
+  for (const r of ['stats', 'parent', 'about', 'settings', 'settings/display', 'settings/sound', 'settings/backup', 'settings/reset']) { await go(p, '#/' + r); await p.waitForSelector('h1'); await axe(p, r, prof); }
   await p.evaluate(() => { const e = document.getElementById('toast'); e.textContent = 'בדיקה'; e.classList.add('show'); }); await p.waitForTimeout(450); await p.evaluate(AXE);
   ok(!(await p.evaluate(() => axe.run(document.getElementById('toast'), { runOnly: ['color-contrast'] }).then(r => r.violations.length))), 'toast contrast');
   await p.evaluate(() => document.getElementById('toast').classList.remove('show'));
@@ -279,15 +281,15 @@ async function run(prof, opts) {
     await axe(p, 'lesson-steps', prof);
     // v1.21 (1e): A−/A+ text size – larger body text, remembered after reload, ≥44px buttons, bounded, back to normal
     { const fs = () => p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.lstep p, .lstep li')).fontSize));
-      const f0 = await fs(), bb = await p.locator('#fs-up').boundingBox();
+      await lmenu(p); const f0 = await fs(), bb = await p.locator('#fs-up').boundingBox();
       await p.click('#fs-up'); await p.waitForTimeout(80); const f1 = await fs();
-      await p.reload(); await p.waitForSelector('.lstep'); const f2 = await fs(), lv = (await S(p)).profile.fsz;
+      await p.reload(); await p.waitForSelector('.lstep'); const f2 = await fs(), lv = (await S(p)).profile.fsz; await lmenu(p);
       for (let k = 0; k < 6; k++) if (!(await p.isDisabled('#fs-up'))) await p.click('#fs-up');
       const top = await p.isDisabled('#fs-up') && /גודל 5 מתוך 5/.test(await p.textContent('#fs-val'));
       const wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
       for (let k = 0; k < 6; k++) if (!(await p.isDisabled('#fs-dn'))) await p.click('#fs-dn');
       const bottom = await p.isDisabled('#fs-dn');
-      await p.click('#fs-up'); await p.waitForTimeout(80);
+      await p.click('#fs-up'); await p.waitForTimeout(80); await p.keyboard.press('Escape');   // closes the display-options menu
       ok(f1 > f0 * 1.1 && Math.abs(f2 - f1) < 0.5 && lv === 2 && bb.height >= 44 && bb.width >= 44 && top && bottom && wide && Math.abs(await fs() - f0) < 0.5 && (await S(p)).profile.fsz === 1,
         `text size A−/A+: ${f0}px → ${f1}px, kept after reload, 5 levels bounded, no overflow at the largest, back to ${await fs()}px`); }
     await p.click('.stnav .stnext'); await p.waitForTimeout(150);
@@ -327,7 +329,7 @@ async function run(prof, opts) {
         `parts (${LL.id}, ${LL.rules.length} rules): ${P} parts, part buttons ≥44px, jump to part 2 moves focus, the end of part 1 says so and offers 'לחלק 2'`);
       await axe(p, 'lesson-parts', prof); }
     await go(p, '#/learn/' + L0.id); await p.waitForSelector('.lstep');
-    await p.click('.seg [data-view="full"]'); await p.waitForSelector('.lsec');
+    await lmenu(p); await p.click('.seg [data-view="full"]'); await p.waitForSelector('.lsec');
     ok((await S(p)).profile.lnv === 'full' && await p.getAttribute('.seg [data-view="full"]', 'aria-pressed') === 'true' && await p.locator('.lstep').count() === 0, 'view switch: "הכול בעמוד אחד" shows the whole lesson and is remembered'); }
   await go(p, '#/learn/' + LB[2].id); await p.waitForSelector('.lsec');
   ok((await p.evaluate(() => location.hash)) === '#/learn/' + LB[2].id + '/peek' && /מצב קריאה/.test(await text(p)) && await p.locator('.lend a.btn.primary').count() === 0, 'direct link to a locked lesson opens the read-only preview');
@@ -443,14 +445,15 @@ async function run(prof, opts) {
   { let bad = [];
     for (const l of LB) { await go(p, '#/learn/' + l.id + '/peek'); await p.waitForSelector('.lsec');
       FULLW.push(await p.evaluate(() => document.querySelector('.screen').innerText.split(/\s+/).filter(Boolean).length));
-      const n = await p.locator('.viz').count(), alts = await p.locator('.viz .vz-alt').evaluateAll(es => es.filter(e => e.textContent.trim().length > 10).length);
+      // a 3D view embedded inside a diagram (the signs board, v1.26.13) is part of that diagram, not one more: count top-level figures only
+      const n = await p.locator('.viz:not(.viz .viz)').count(), alts = await p.locator('.viz .vz-alt').evaluateAll(es => es.filter(e => !e.closest('.viz .viz') && e.textContent.trim().length > 10).length);
       if (n !== l.viz.length || alts !== n) bad.push(`${l.id}(${n}/${l.viz.length}/${alts})`);
       const r = await p.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }));
       if (r.violations.length) bad.push(l.id + ':' + r.violations.map(x => x.id).join(',')); }
     ok(!bad.length, `all ${LB.length} B lessons: diagrams + text alternative + axe clean ${bad.join(' ')}`); }
   // v1.21: every B and A lesson step by step – no rule, diagram, example or bank question lost; words per card measured; axe on each first card
   { const keep = await p.evaluate(() => localStorage.getItem('theoryIL.state'));   // (view 'full' – restored after the walk)
-    await go(p, '#/learn/' + LB[0].id); await p.waitForSelector('.lsec'); await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep');
+    await go(p, '#/learn/' + LB[0].id); await p.waitForSelector('.lsec'); await lmenu(p); await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep');
     const LBA = LJ.lessons.filter(l => l.cls.includes('B') || l.cls.includes('A')), bad = [], per = [], nst = [], BIG = [];
     for (const l of LBA) { await go(p, '#/learn/' + l.id + '/peek'); await p.waitForSelector('.lstep');
       const N = +(/מתוך (\d+)/.exec(await p.textContent('#st-pos')) || [0, 1])[1]; nst.push(N);
@@ -458,7 +461,7 @@ async function run(prof, opts) {
       { const r = await p.evaluate(() => axe.run(document.querySelector('#app'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })); if (r.violations.length) bad.push(l.id + ':' + r.violations.map(x => x.id).join(',')); }
       const got = { r: 0, v: 0, x: 0, q: 0 };
       for (let k = 0; k < N; k++) {
-        const w = await p.evaluate(() => { const e = document.querySelector('.lstep'); return [e.innerText.split(/\s+/).filter(Boolean).length, e.querySelectorAll('.rules > li').length, e.querySelectorAll('.viz').length, e.querySelectorAll('.excard:not(.bankcard)').length, e.querySelectorAll('.qfold').length]; });
+        const w = await p.evaluate(() => { const e = document.querySelector('.lstep'); return [e.innerText.split(/\s+/).filter(Boolean).length, e.querySelectorAll('.rules > li').length, e.querySelectorAll('.viz:not(.viz .viz)').length, e.querySelectorAll('.excard:not(.bankcard)').length, e.querySelectorAll('.qfold').length]; });
         if (w[0] > 150) BIG.push(`${l.id}#${k + 1}=${w[0]}`);
         per.push(w[0]); got.r += w[1]; got.v += w[2]; got.x += w[3]; got.q += w[4];
         if (k < N - 1) { await p.click('.stnav .stnext'); await p.waitForTimeout(30); } }
@@ -474,23 +477,23 @@ async function run(prof, opts) {
   await go(p, '#/parent'); ok(new RegExp(`שיעורים שנשלטו\\s*1/${LB.length}`).test(await text(p)), 'parent view lists lessons mastered');
   await go(p, '#/stats'); ok(/שיעורים שנשלטו/.test(await text(p)), 'readiness hint mentions lessons');
   // backup code → reset → restore → undo
-  await go(p, '#/settings');
+  await go(p, '#/settings/backup');
   await p.click('#bk-code'); await p.waitForSelector('.codeout textarea');
   const code = await p.inputValue('.codeout textarea'); ok(/^TH1U?-[\w-]+-[0-9a-f]{4}$/.test(code), 'backup code generated');
   ok(!(await META(p)).lastBackup, 'generating a code alone does not count as a backup');
   await p.click('#bk-copy'); await p.waitForTimeout(200);
   ok(!!(await META(p)).lastBackup, 'copying the code counts as a backup');
   const before = JSON.stringify((await S(p)).q);
-  await p.click('.card.danger .btn'); await p.waitForSelector('a[href="#/onboard/1"]');
+  await go(p, '#/settings/reset'); await p.click('.card.danger .btn'); await p.waitForSelector('a[href="#/onboard/1"]');
   ok(!(await S(p)).profile, 'reset → welcome');
-  await go(p, '#/settings'); await p.fill('#codein', code.slice(0, -1) + (code.endsWith('0') ? '1' : '0'));
+  await go(p, '#/settings/backup'); await p.fill('#codein', code.slice(0, -1) + (code.endsWith('0') ? '1' : '0'));
   await p.click('#bk-restore'); await p.waitForTimeout(300);
   ok(/לא שלם|פגום/.test(await p.textContent('#toast')), `corrupted code rejected (${await p.textContent('#toast')})`);
   await p.fill('#codein', code); await p.click('#bk-restore'); await p.waitForSelector('.drive');
   ok(JSON.stringify((await S(p)).q) === before, 'restore from code: same progress');
   ok((await S(p)).les?.[LB[0].id]?.[1] === 100, 'restore from code keeps lesson progress');
   ok(Object.keys((await S(p)).fc || {}).length >= 2, 'restore from code keeps sign-flashcard ratings');
-  await go(p, '#/settings'); await p.waitForSelector('.card#backup');
+  await go(p, '#/settings/backup'); await p.waitForSelector('.card#backup');
   ok(await p.isVisible('#bk-undo'), 'undo restore offered');
   // file export → import (sanitised)
   await p.evaluate(() => { const m = JSON.parse(localStorage.getItem('theoryIL.meta')); delete m.lastBackup; localStorage.setItem('theoryIL.meta', JSON.stringify(m)); });
@@ -507,27 +510,27 @@ async function run(prof, opts) {
   { const s = await S(p); ok(!('<b>' in s.fc) && JSON.stringify(s.fc['101']) === '[0,0,0,0]' && JSON.stringify(s.kn) === '{"signs":[0,2]}', `sanitised import of flashcards + ticks ${JSON.stringify([s.fc['101'], s.kn])}`); }
   { const before = await S(p), j3 = JSON.parse(fs.readFileSync(f, 'utf8')); j3.state.bm = [1801]; j3.state.xp = 7; j3.state.profile.name = 'אחר';
     const f3 = path.join(OUT, 'merge.json'); fs.writeFileSync(f3, JSON.stringify(j3));
-    await go(p, '#/settings'); await p.check('#bk-merge'); await p.setInputFiles('#filein', f3); await p.waitForSelector('.drive');
+    await go(p, '#/settings/backup'); await p.check('#bk-merge'); await p.setInputFiles('#filein', f3); await p.waitForSelector('.drive');
     const s = await S(p); ok(s.bm.includes(1801) && before.bm.every(x => s.bm.includes(x)) && s.xp === 7 && s.profile.name === before.profile.name && Object.keys(s.q).length >= Object.keys(before.q).length, `restore can merge (bookmarks united, profile kept) ${JSON.stringify({ bm: s.bm, xp: s.xp })}`); }
   // translations + UI language + theme
-  await go(p, '#/settings'); await p.selectOption('#sl', 'en'); await p.waitForTimeout(400);
+  await go(p, '#/settings/display'); await p.selectOption('#sl', 'en'); await p.waitForTimeout(400);
   await go(p, '#/practice/signs'); await p.waitForSelector('.qtext');
   const EN = await p.evaluate(() => fetch('data/q.en.json').then(r => r.json()));
   for (let i = 0; i < 9 && !EN[await curId(p)]; i++) { await p.click('.answers .ans >> nth=0'); await p.click('.next'); await p.waitForSelector('.answers .ans:not([disabled])'); }   // skip questions whose translation failed the gate
   ok((await p.getAttribute('.qtext', 'lang')) === 'en' && (await p.getAttribute('.qtext', 'dir')) === 'ltr', 'English question text, LTR inside RTL UI');
   await p.click('.qtools .chip'); ok((await p.getAttribute('.qtext', 'lang')) === 'he', 'toggle to official Hebrew');
-  await go(p, '#/settings'); await p.selectOption('#su', 'en'); await p.waitForTimeout(300);
+  await go(p, '#/settings/display'); await p.selectOption('#su', 'en'); await p.waitForTimeout(300);
   ok((await p.getAttribute('html', 'dir')) === 'ltr' && (await p.getAttribute('html', 'lang')) === 'en', 'English UI is LTR');
   await go(p, '#/home'); await axe(p, 'home-en', prof);
   // v1.21: the restored backup keeps the lesson view the profile had (lnv) – switch back to steps if it was 'full'
   await go(p, '#/learn/' + LB[0].id); await p.waitForSelector('.lstep, .lsec');
-  if (await p.locator('.lstep').count() === 0) { await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep'); }
+  if (await p.locator('.lstep').count() === 0) { await lmenu(p); await p.click('.seg [data-view="steps"]'); await p.waitForSelector('.lstep'); }
   ok(/Hebrew only/.test(await text(p)) && await p.getAttribute('.lbody', 'dir') === 'rtl', 'English UI: lesson flagged Hebrew-only, body stays RTL');
   await axe(p, 'lesson-en', prof);
-  await go(p, '#/settings'); await p.selectOption('#su', 'he'); await p.selectOption('#st', 'dark'); await p.waitForTimeout(300);
+  await go(p, '#/settings/display'); await p.selectOption('#su', 'he'); await p.selectOption('#st', 'dark'); await p.waitForTimeout(300);
   await go(p, '#/home'); await axe(p, 'home-dark', prof);
   await go(p, '#/learn/' + LB[1].id); await p.waitForSelector('.lstep'); await axe(p, 'lesson-steps-dark', prof);
-  await p.click('[data-view=full]'); await p.waitForSelector('.viz'); await axe(p, 'lesson-dark', prof);
+  await lmenu(p); await p.click('[data-view=full]'); await p.waitForSelector('.viz'); await axe(p, 'lesson-dark', prof);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'lesson page: no horizontal overflow');
   await go(p, '#/exam'); await p.click('.btn.primary.big'); await p.waitForSelector('#timer'); await axe(p, 'exam-dark', prof);
   dialogAnswer = true; await go(p, '#/home');
@@ -544,9 +547,9 @@ async function run(prof, opts) {
   await go(p, '#/signs/go'); await p.waitForSelector('.qcard .qimg'); await p.waitForFunction(() => document.querySelector('.qcard .qimg').complete);
   ok(await p.evaluate(() => document.querySelector('.qcard .qimg').naturalWidth > 100), 'works offline (shell + images)');
   await go(p, '#/learn/' + LB[0].id); await p.waitForSelector('.lstep, .lsec', { timeout: 5000 }).catch(() => {});
-  if (await p.locator('.lstep').count() === 0 && await p.locator('[data-view=steps]').count()) { await p.click('[data-view=steps]'); await p.waitForSelector('.lstep', { timeout: 5000 }).catch(() => {}); }
+  if (await p.locator('.lstep').count() === 0 && await p.locator('[data-view=steps]').count()) { await lmenu(p); await p.click('[data-view=steps]'); await p.waitForSelector('.lstep', { timeout: 5000 }).catch(() => {}); }
   const stOff = await p.locator('.lstep').count() === 1 && /\d/.test(await p.textContent('#st-pos').catch(() => ''));
-  if (await p.locator('[data-view=full]').count()) await p.click('[data-view=full]');
+  if (await p.locator('[data-view=full]').count()) { await lmenu(p); await p.click('[data-view=full]'); }
   await p.waitForSelector('.viz', { timeout: 5000 }).catch(() => {});
   ok(stOff && await p.locator('.viz').count() > 0 && await p.locator('.rules li').count() === LB[0].rules.length, 'lessons + diagrams work offline');
   await ctx.setOffline(false);
@@ -571,7 +574,7 @@ async function overflowSweep() {
     await p.click('.row .btn.primary'); await p.click('a[href="#/onboard/3"]'); if (await over()) bad.push('onboard3');
     await p.click('.row .btn.primary.big'); await p.waitForSelector('.drive');
     const LJ = await p.evaluate(() => fetch('data/lessons.json').then(r => r.json()));
-    const routes = ['#/home', '#/learn', '#/practice', '#/practice/mix', '#/review', '#/search', '#/bookmarks', '#/signs', '#/signs/go', '#/stats', '#/parent', '#/about', '#/settings', '#/exam',
+    const routes = ['#/home', '#/learn', '#/practice', '#/practice/mix', '#/review', '#/search', '#/bookmarks', '#/signs', '#/signs/go', '#/stats', '#/parent', '#/about', '#/settings', '#/settings/display', '#/settings/sound', '#/settings/backup', '#/settings/reset', '#/exam',
       ...LJ.lessons.filter(l => l.cls.includes('B') || l.cls.includes('A')).map(l => '#/learn/' + l.id + '/peek'), '#/learn/recap/signs', '#/learn/recap/junction', '#/learn/recap/road', '#/signs/cards', '#/signs/cards/txt'];
     const tiny = async () => p.evaluate(() => [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [tabindex="0"]')].filter(e => {
       const r = e.getBoundingClientRect(), cs = getComputedStyle(e); if (!r.width || !r.height || cs.visibility === 'hidden' || e.closest('[hidden]')) return false;

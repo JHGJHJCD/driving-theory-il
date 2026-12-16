@@ -7,7 +7,7 @@ import * as st from './store.js';
 import * as tts from './tts.js';
 import { VIZ } from './viz.js';
 import { buildSteps, minutes, firstLine, partStarts, partOf, grouped } from './steps.js';
-let L = null, SRC = {}, FUN = {};
+let L = null, SRC = {}, FUN = {}, outsideOn = false;
 export const QC_N = 3;
 export const QUIZ_N = 6, MASTER_PCT = 80;
 export async function loadLessons(getJSON) {
@@ -109,13 +109,15 @@ export function whyBox(x, ok, c) {
 
 // v1.21 (Part 2): 'מה האתר מכסה' – plain-language coverage of the class's official bank, computed from data/coverage.json (tested).
 // Never a guarantee: the counts say how deep the explanation goes, not that the exam is covered by the state.
-export function coverPanel(c, cov, name) {
+// v1.28: fold = the lessons page shows it as a closed <details> (same text and ids as on About)
+export function coverPanel(c, cov, name, fold) {
   const x = cov?.tot?.[c]; if (!x || x.length < 12) return null;
   const [n, , , , nosrc, bankOnly, , partial, , full, strict, conflict] = x, untaught = n - full - partial - bankOnly;
   const pc = k => (100 * k / n).toFixed(1) + '%', N = k => k.toLocaleString('he-IL');
   const e = cov.est || {}, est = e[c + '_est'];
-  return h('section', { class: 'card covpanel', id: 'covp', 'aria-labelledby': 'covp-h', 'data-cls': c },
-    h('h2', { id: 'covp-h', text: t('cv.title', name) }),
+  const title = h('h2', { id: 'covp-h', text: t('cv.title', name) });
+  return h(fold ? 'details' : 'section', fold ? { class: 'card covpanel covfold', id: 'covp', 'data-cls': c } : { class: 'card covpanel', id: 'covp', 'aria-labelledby': 'covp-h', 'data-cls': c },
+    fold ? h('summary', {}, title) : title,
     h('p', { text: t('cv.pool', N(n)) }),
     h('ul', { class: 'covlist' },
       h('li', { 'data-k': 'full' }, h('b', { text: N(full) + ' (' + pc(full) + ')' }), h('span', { text: ' ' + t('cv.full') })),
@@ -189,12 +191,16 @@ export function makeLearn(ctx) {
       return h('li', { class: (s.unlocked ? '' : 'locked') + (i === cur ? ' cur' : ''), 'data-i': String(i + 1), 'data-id': l.id },
         s.unlocked ? h('a', { href: '#/learn/' + l.id, 'aria-current': i === cur ? 'step' : null }, inner)
           : h('div', { 'aria-disabled': 'true' }, inner)); };
+    // v1.28: each topic is a native <details> – the summary shows the topic, lessons read / total and a small bar; only the topic of the
+    // lesson to learn next (or the one I am in the middle of) is open, so the page is about two screens instead of 61 rows
+    const openAt = new Set([nextI, going ? li : -1].filter(i => i >= 0));
     const groups = grouped(ls).map(([g, is]) => { const m = is.filter(i => sts[i].mastered).length, r = is.filter(i => sts[i].read).length, mins = is.reduce((a, i) => a + info[i].min, 0);
-      return h('section', { class: 'lgroup', 'aria-labelledby': 'lg-' + g, 'data-group': g },
-        h('h2', { class: 'h3', id: 'lg-' + g, text: t('lg.' + g) }),
-        h('p', { class: 'small muted lgmeta', id: 'lgm-' + g, text: t('ln.grpMeta', is.length, r, m, mins) }),
-        h('div', { class: 'stbar lgbar', role: 'progressbar', 'aria-labelledby': 'lg-' + g, 'aria-describedby': 'lgm-' + g, 'aria-valuemin': '0', 'aria-valuemax': String(is.length), 'aria-valuenow': String(r) },
-          h('span', { class: 'stfill', style: { width: (100 * r / is.length) + '%' } })),
+      return h('details', { class: 'lgroup' + (r === is.length ? ' done' : ''), 'data-group': g, open: is.some(i => openAt.has(i)) },
+        h('summary', {},
+          h('span', { class: 'lgt' }, h('h2', { class: 'h3', id: 'lg-' + g, text: t('lg.' + g) }),
+            h('span', { class: 'small muted lgmeta', id: 'lgm-' + g, text: t('ln.grpMeta', is.length, r, m, mins) }), h('span', { class: 'lgn', 'aria-hidden': 'true', text: r + '/' + is.length })),
+          h('span', { class: 'stbar lgbar', role: 'progressbar', 'aria-labelledby': 'lg-' + g, 'aria-describedby': 'lgm-' + g, 'aria-valuemin': '0', 'aria-valuemax': String(is.length), 'aria-valuenow': String(r) },
+            h('span', { class: 'stfill', style: { width: (100 * r / is.length) + '%' } }))),
         h('ol', { class: 'lessons' }, is.map(item)),
         is.some(i => ls[i].rules.length) ? h('p', { class: 'row tight' }, link(t('sm.recapL'), '#/learn/recap/' + g, 'btn small ghost', 'repeat')) : null); });
     screen(t('ln.title'), h('p', { class: 'sub', text: clsName(c) + ' · ' + t('ln.count', ls.length, done) }),
@@ -204,7 +210,7 @@ export function makeLearn(ctx) {
       h('ol', { class: 'steps3', 'aria-label': t('ln.path') }, ['ln.step1', 'ln.step2', 'ln.step3'].map((k, i) => h('li', { class: i === 0 ? 'on' : '' }, h('b', { text: i + 1 }), h('span', { text: t(k) })))),
       h('p', { class: 'small muted', text: t('ln.grpHint') }),
       ...groups,
-      ['B', 'A'].includes(c) ? coverPanel(c, ctx.cov?.(), clsName(c)) : null,
+      ['B', 'A'].includes(c) ? coverPanel(c, ctx.cov?.(), clsName(c), true) : null,
       cur === -1 ? h('p', { class: 'banner', role: 'status' }, icon('award'), h('span', { text: t('ln.allDone') })) : null,
       h('div', { class: 'row' }, link(t('nav.practice'), '#/practice', 'btn', 'book'), link(t('nav.exam'), '#/exam', 'btn', 'exam')),
       h('p', { class: 'small muted', text: t('ln.own') }));
@@ -227,7 +233,7 @@ export function makeLearn(ctx) {
   const funOf = l => { const m = {}; if (funOn()) (l.rules || []).forEach((r, i) => { const f = FUN[l.id]?.[r.s]; if (f) m[i] = f; }); return m; };
   function stepsOf(l, c, v = lview()) { const d = lessonData(l, c); return buildSteps(l, v, { lab: labOf, q: q => byId.get(q), pb: d.pb, bank: d.bank, gal: d.gal, fun: funOf(l) }); }
   const lessonMin = (l, c) => minutes(stepsOf(l, c, 'steps').reduce((a, s) => a + s.w, 0));
-  function lesson(id, sub) {
+  function lesson(id, sub, kbd) {
     const c = cls(), ls = lessonsFor(c), own = ls.find(x => x.id === id), l = own || (sub === 'peek' ? anyLesson(id) : null);
     if (!l) { location.hash = own === undefined && anyLesson(id) ? '#/learn/' + id + '/peek' : '#/learn'; return; }
     const s = own ? status(l, ls) : { unlocked: false };
@@ -239,7 +245,8 @@ export function makeLearn(ctx) {
     if (sub === 'check') return qids.length ? startSession('check', pick(qids, QC_N), t('qc.title') + ' · ' + l.title, `#/learn/${l.id}/check`, { back: '#/learn/' + l.id + (peek ? '/peek' : '') }) : void (location.hash = '#/learn/' + l.id);
     if (sub === 'quiz') { st.markRead(l.id); return startSession('lesson', pick(qids, QUIZ_N), l.title, `#/learn/${l.id}/quiz`, { lesson: l.id }); }
     const i = ls.indexOf(l), nxt = own ? ls[i + 1] : null, vw = lview();
-    const listen = tts.supported() ? btn(t('ln.listen'), e => {
+    // v1.28: read-aloud stays one visible icon button in the header row (its label is for screen readers and the tooltip)
+    const listen = tts.supported() ? h('button', { type: 'button', class: 'btn small ghost lic', id: 'ln-listen', title: t('ln.listen'), 'aria-pressed': 'false', onclick: e => {
       if (tts.speaking()) { tts.stop(); e.currentTarget.setAttribute('aria-pressed', 'false'); return; }
       if (!tts.voiceFor('he')) toast(t('set.ttsNone', 'עברית'));
       const b = e.currentTarget; b.setAttribute('aria-pressed', 'true');
@@ -248,7 +255,7 @@ export function makeLearn(ctx) {
       const speakText = cur ? [l.title, tts.readable(cur)].join('\n') : bank ? [l.title, ...bank.map(v => v.q + '\n' + v.a[v.c])].join('\n')
         : [l.title, ...l.body, ...l.rules.map(r => r.t), ...l.mnem.map(m => m.t)].join('\n');
       tts.speak(speakText, 'he', prof()?.rate || 1, () => b.setAttribute('aria-pressed', 'false'));
-    }, 'btn small', 'vol', { 'aria-pressed': 'false' }) : null;
+    } }, icon('vol'), h('span', { class: 'sr-only', text: t('ln.listen') })) : null;
     const sec = (key, ...kids) => h('section', { class: 'lsec', 'aria-labelledby': 'ls-' + key }, h('h2', { id: 'ls-' + key, text: t('ln.' + key) }), ...kids);
     // v1.11 (review #8): all four official options in the published order, the official correct one marked (text + icon, not colour only)
     const opts = v => he(h('ol', { class: 'bopts', 'aria-label': t('ln.opts') }, v.a.map((a, k) => h('li', { class: k === v.c ? 'ans-ok' : 'ans-no' },
@@ -299,15 +306,30 @@ export function makeLearn(ctx) {
       const dn = h('button', { type: 'button', class: 'btn small fsbtn', id: 'fs-dn', 'aria-describedby': 'fs-val', onclick: () => set(Math.max(0, fsLevel() - 1)) }, h('span', { 'aria-hidden': 'true', text: 'A−' }), h('span', { class: 'sr-only', text: t('st.fsDn') }));
       const up = h('button', { type: 'button', class: 'btn small fsbtn', id: 'fs-up', 'aria-describedby': 'fs-val', onclick: () => set(Math.min(FS_N - 1, fsLevel() + 1)) }, h('span', { 'aria-hidden': 'true', text: 'A+' }), h('span', { class: 'sr-only', text: t('st.fsUp') }));
       upd(); return h('div', { class: 'seg fsw', role: 'group', 'aria-label': t('st.fs') }, dn, up, out); }
-    const viewSw = h('div', { class: 'seg', role: 'group', 'aria-label': t('st.view') }, VIEWS.map(v => h('button', { type: 'button', class: 'btn small' + (v === vw ? ' on' : ''), 'aria-pressed': String(v === vw), 'data-view': v,
-      onclick: () => { if (v !== vw) { setPref('lnv', v); lesson(id, sub); } } }, h('span', { text: t('st.v.' + v) }))));
+    // a mode chosen from the keyboard re-opens the menu on the new page with focus on the chosen mode; a pointer choice closes it
+    const viewSw = h('div', { class: 'seg', role: 'group', 'aria-labelledby': 'lo-vl' }, VIEWS.map(v => h('button', { type: 'button', class: 'btn small' + (v === vw ? ' on' : ''), 'aria-pressed': String(v === vw), 'data-view': v,
+      onclick: e => { if (v !== vw) { setPref('lnv', v); lesson(id, sub, !e.detail); } } }, h('span', { text: t('st.v.' + v) }))));
+    // v1.28: one compact header row – back, the title (screen()'s h1 is moved in after rendering), read aloud, 'display options'
+    // (a native <details> menu: lesson view, text size, reading speed, reading time). The content starts right after the progress line.
+    const rateSel = tts.supported() ? h('select', { id: 'lo-rate', onchange: e => setPref('rate', +e.target.value) },
+      [['0.8', '0.8×'], ['1', '1×'], ['1.2', '1.2×']].map(([v, x]) => h('option', { value: v, text: x, selected: String(prof()?.rate || 1) === v }))) : null;
+    const rtime = h('p', { class: 'small muted rtime', hidden: true });
+    const menu = h('details', { class: 'lopts', id: 'lopt' },
+      h('summary', { class: 'btn small', title: t('lo.title') }, icon('gear'), h('span', { class: 'lol', text: t('lo.short') }), h('span', { class: 'sr-only', text: ' – ' + t('lo.title') })),
+      h('div', { class: 'lopanel' },
+        h('p', { class: 'lo-l', id: 'lo-vl', text: t('st.view') }), viewSw,
+        h('p', { class: 'lo-l', id: 'lo-fl', text: t('st.fs') }), fontSw(),
+        rateSel ? h('p', { class: 'lo-l' }, h('label', { for: 'lo-rate', text: t('set.rate') })) : null, rateSel,
+        h('p', { class: 'small muted' }, h('span', { class: 'lstate', text: stateTxt() })), rtime));
+    menu.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { e.preventDefault(); menu.open = false; menu.querySelector('summary').focus(); } });
+    if (!outsideOn) { outsideOn = true; document.addEventListener('pointerdown', e => { const m = document.querySelector('#lopt[open]'); if (m && !m.contains(e.target)) m.open = false; }); }   // a tap outside closes the menu
+    const h1slot = h('span');
     const head = [
-      h('p', { class: 'row tight' }, link(t('ln.back'), '#/learn', 'btn small ghost', uiLang() === 'he' ? 'arrowE' : 'arrowS'), listen,
-        h('span', { class: 'small muted lstate', text: stateTxt() })),
-      h('div', { class: 'row tight ltools' }, viewSw, fontSw()),
+      h('div', { class: 'lhead' }, h('a', { class: 'btn small ghost lback', href: '#/learn', title: t('ln.back') }, icon(uiLang() === 'he' ? 'arrowE' : 'arrowS'), h('span', { class: 'sr-only', text: t('ln.back') })),
+        h1slot, listen, menu),
+      he(h('p', { class: 'sub lsub', text: l.sub })),
       peek ? h('p', { class: 'notice', role: 'note' }, icon('key'), h('span', { text: t('ln.peek') })) : null,
-      he(h('p', { class: 'sub', text: l.sub })),
-      uiLang() !== 'he' ? h('p', { class: 'notice', role: 'note' }, icon('info'), h('span', { text: t('ln.heOnly') })) : null,
+      uiLang() !== 'he' ? h('p', { class: 'small muted heonly', role: 'note' }, icon('info'), h('span', { text: t('ln.heOnly') })) : null,
       // v1.10 bank-only lesson: official question + correct answer exactly as published, a visible no-explanation label, CC BY attribution
       bank ? he(h('p', { class: 'notice banknote', role: 'note' }, icon('info'), h('span', { text: t('ln.bankNote') }))) : null,
       bank ? h('p', { class: 'small bankattr' }, ext(BANK_URL, t('ln.bankAttr'))) : null];
@@ -328,7 +350,8 @@ export function makeLearn(ctx) {
         l.recap.length ? sec('recap', recapList(l.recap.map((_, n) => n))) : null,
         end(), bank ? null : h('p', { class: 'small muted', text: t('ln.own') })].filter(Boolean));
     } else if (vw === 'quick') sumScreen(); else stepsScreen();
-    const h1 = document.querySelector('#app h1'); if (h1) { h1.lang = 'he'; h1.dir = 'rtl'; }
+    const h1 = document.querySelector('#app h1'); if (h1) { h1.lang = 'he'; h1.dir = 'rtl'; if (h1slot.isConnected) h1slot.replaceWith(h1); }
+    if (kbd) { menu.open = true; requestAnimationFrame(() => menu.querySelector('[data-view][aria-pressed="true"]')?.focus()); }
     // v1.22: the summary – one screen: each rule's one line (tick what I know; chips one tap away), the key diagram, 'לזכור', then the quiz
     function sumScreen() {
       const n = l.rules.length, cnt = h('p', { class: 'small muted', id: 'sm-cnt', 'aria-live': 'polite' });
@@ -373,9 +396,18 @@ export function makeLearn(ctx) {
       const starts = partStarts(N), P = starts.length, pm = /^p(\d+)$/.exec(sub || '');
       let idx = pm && starts[+pm[1] - 1] != null ? starts[+pm[1] - 1] : Math.min(N - 1, Math.max(0, +saved[key] || 0));
       const resumed = idx > 0 && !pm;
-      const partEl = P > 1 ? h('div', { class: 'stparts' }) : null;
-      const pos = h('p', { class: 'stpos', id: 'st-pos' }), fill = h('span', { class: 'stfill' });
-      const bar = h('div', { class: 'stbar', role: 'progressbar', 'aria-labelledby': 'st-pos', 'aria-valuemin': '1' }, fill);
+      // v1.28: one slim progress line – 'חלק k מתוך P · שלב n מתוך N' and the bar; with parts, the bar is drawn as one segment per part,
+      // and each segment is a ≥44px-high button that jumps to the start of that part (the progressbar itself stays for assistive tech)
+      const partEl = P > 1 ? h('span', { class: 'stpart', id: 'st-part' }) : null;
+      const pos = h('span', { class: 'stpos', id: 'st-pos' }), fill = h('span', { class: 'stfill' });
+      const bar = h('div', { class: 'stbar' + (P > 1 ? ' sr-only' : ''), role: 'progressbar', 'aria-labelledby': 'st-pos', 'aria-valuemin': '1' }, fill);
+      const segs = P > 1 ? starts.map((s0, j) => { const e1 = (starts[j + 1] ?? N) - 1, f = h('span', { class: 'psfill' });
+        const b = h('button', { type: 'button', class: 'pseg', 'data-part': String(j + 1), title: t('st.partN', j + 1) + ' · ' + t('st.partSteps', s0 + 1, e1 + 1), style: { flexGrow: String(e1 - s0 + 1) },
+          onclick: () => { if (partOf(starts, idx) !== j) go(s0, true); } }, h('span', { class: 'pstrack', 'aria-hidden': 'true' }, f), h('span', { class: 'sr-only', text: t('st.partN', j + 1) + ' · ' + t('st.partSteps', s0 + 1, e1 + 1) }));
+        return { b, f, s0, e1 }; }) : [];
+      const partNav = P > 1 ? h('div', { class: 'partnav', role: 'group', 'aria-label': t('st.parts') }, segs.map(x => x.b)) : null;
+      const prog = h('div', { class: 'stprog' + (P > 1 ? ' parts' : '') }, h('p', { class: 'stline' }, partEl, partEl ? h('span', { 'aria-hidden': 'true', text: ' · ' }) : null, pos), h('div', { class: 'stbarw' }, bar, partNav));
+      rtime.hidden = false; rtime.append(icon('clock'), h('span', { text: t('st.time', minutes(words), N) + (P > 1 ? ' · ' + t('st.nParts', P) : '') }));
       const live = h('p', { class: 'sr-only', 'aria-live': 'polite', id: 'st-live' });
       const box = h('div', { class: 'lsteps' }), nav = h('div', { class: 'stnav' });
       const note = resumed ? h('p', { class: 'notice resume', role: 'note' }, icon('repeat'), h('span', { text: t('st.resumed') + ' ' }),
@@ -385,9 +417,9 @@ export function makeLearn(ctx) {
         idx = n; st.setLpos(l.id, { [key]: n, ['m' + key]: Math.max(n, +saved['m' + key] || 0) }); saved['m' + key] = Math.max(n, +saved['m' + key] || 0);
         const x = steps[n], k = partOf(starts, n), kEnd = (starts[k + 1] ?? N) - 1;
         const partTxt = P > 1 ? t('st.part', k + 1, P) + ' · ' : '';
-        if (partEl) partEl.replaceChildren(h('p', { class: 'stpart', id: 'st-part', text: t('st.part', k + 1, P) + ' · ' + t('st.partSteps', starts[k] + 1, kEnd + 1) }),
-          h('div', { class: 'seg partnav', role: 'group', 'aria-label': t('st.parts') }, starts.map((s0, j) => h('button', { type: 'button', class: 'btn small' + (j === k ? ' on' : ''),
-            'aria-pressed': String(j === k), 'data-part': String(j + 1), onclick: () => { if (j !== k) go(s0, true); } }, h('span', { text: t('st.partN', j + 1) })))));
+        if (partEl) partEl.textContent = t('st.part', k + 1, P);
+        for (const [j, x] of segs.entries()) { x.b.classList.toggle('on', j === k); x.b.setAttribute('aria-current', j === k ? 'step' : 'false');
+          x.f.style.width = (100 * Math.min(1, Math.max(0, (n - x.s0 + 1) / (x.e1 - x.s0 + 1)))) + '%'; }
         pos.textContent = t('st.pos', n + 1, N); bar.setAttribute('aria-valuemax', String(N)); bar.setAttribute('aria-valuenow', String(n + 1));
         fill.style.width = (100 * (n + 1) / N) + '%';
         const h2 = h('h2', { id: 'st-h', tabindex: '-1', text: title(x, n) });
@@ -401,13 +433,12 @@ export function makeLearn(ctx) {
           last ? h('span', { class: 'small accent', role: 'status', text: peek ? t('st.endPeek') : t('st.end') })
             : btn(partEnd ? t('st.nextPart', k + 2) : t('st.next'), () => go(n + 1, true), 'btn primary stnext', uiLang() === 'he' ? 'arrowS' : 'arrowE'));
         endBox.replaceChildren(...(last ? [end()] : []));
-        if (user) { live.textContent = partTxt + t('st.pos', n + 1, N) + ': ' + title(x, n); requestAnimationFrame(() => { h2.focus({ preventScroll: true }); bar.scrollIntoView({ block: 'start' }); }); }
+        if (user) { live.textContent = partTxt + t('st.pos', n + 1, N) + ': ' + title(x, n); requestAnimationFrame(() => { h2.focus({ preventScroll: true }); prog.scrollIntoView({ block: 'start' }); }); }
       }
       const endBox = h('div', { class: 'lendbox' });
       screen(l.title, ...[...head,
-        h('p', { class: 'small muted rtime' }, icon('clock'), h('span', { text: t('st.time', minutes(words), N) + (P > 1 ? ' · ' + t('st.nParts', P) : '') })),
-        partEl,
-        note, h('div', { class: 'stprog' }, pos, bar), live, box, nav, endBox,
+        prog,
+        note, live, box, nav, endBox,
         bank ? null : h('p', { class: 'small muted', text: t('ln.own') })].filter(Boolean));
       go(idx, false);
     }
