@@ -449,7 +449,8 @@ async function run(prof, opts) {
       const n = await p.locator('.viz:not(.viz .viz)').count(), alts = await p.locator('.viz .vz-alt').evaluateAll(es => es.filter(e => !e.closest('.viz .viz') && e.textContent.trim().length > 10).length);
       if (n !== l.viz.length || alts !== n) bad.push(`${l.id}(${n}/${l.viz.length}/${alts})`);
       const r = await p.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }));
-      if (r.violations.length) bad.push(l.id + ':' + r.violations.map(x => x.id).join(',')); }
+      if (r.violations.length) { bad.push(l.id + ':' + r.violations.map(x => x.id).join(','));
+        console.log('    ' + l.id + ' ' + JSON.stringify(r.violations.map(x => x.nodes.slice(0, 3).map(n => [n.target.join(' '), n.html.slice(0, 160), n.failureSummary.replace(/\s+/g, ' ').slice(0, 220)])))); } }
     ok(!bad.length, `all ${LB.length} B lessons: diagrams + text alternative + axe clean ${bad.join(' ')}`); }
   // v1.21: every B and A lesson step by step – no rule, diagram, example or bank question lost; words per card measured; axe on each first card
   { const keep = await p.evaluate(() => localStorage.getItem('theoryIL.state'));   // (view 'full' – restored after the walk)
