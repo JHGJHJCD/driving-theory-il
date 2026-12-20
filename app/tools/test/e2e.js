@@ -9,6 +9,9 @@ let fails = 0, passes = 0;
 const ok = (c, msg) => { if (c) { passes++; console.log('  ✓ ' + msg); } else { fails++; console.log('  ✗ ' + msg); } };
 // a toast that fades out while axe runs gives a bogus contrast result: let any toast finish first (its contrast is checked on its own below)
 const noToast = p => p.waitForFunction(() => { const e = document.getElementById('toast'); return !e.classList.contains('show') && getComputedStyle(e).opacity === '0'; }, null, { timeout: 15000 });
+// the screen fades in (.18s); a lesson screen can be drawn again once its data arrives, which starts the fade again, so a fixed wait isn't enough:
+// muted text measured mid-fade reads as #68787e on #f5f7f8 (4.27:1) instead of #586a70 (5.6:1)
+const faded = p => p.waitForFunction(() => [...document.querySelectorAll('.screen')].every(e => e.getAnimations().every(a => a.playState !== 'running')), null, { timeout: 5000 });
 async function axe(p, name, prof) {
   await p.waitForTimeout(350);   // let the .18s fade-in finish so contrast is measured at full opacity
   await noToast(p);
@@ -449,7 +452,7 @@ async function run(prof, opts) {
       // a 3D view embedded inside a diagram (the signs board, v1.26.13) is part of that diagram, not one more: count top-level figures only
       const n = await p.locator('.viz:not(.viz .viz)').count(), alts = await p.locator('.viz .vz-alt').evaluateAll(es => es.filter(e => !e.closest('.viz .viz') && e.textContent.trim().length > 10).length);
       if (n !== l.viz.length || alts !== n) bad.push(`${l.id}(${n}/${l.viz.length}/${alts})`);
-      await noToast(p);   // e.g. the "pictures saved for offline" toast, which comes whenever the service worker finishes – this walk runs axe on the whole page
+      await noToast(p); await faded(p);   // this walk runs axe on the whole page: no toast, and the screen fully faded in
       const r = await p.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }));
       if (r.violations.length) { bad.push(l.id + ':' + r.violations.map(x => x.id).join(','));
         console.log('    ' + l.id + ' ' + JSON.stringify(r.violations.map(x => x.nodes.slice(0, 3).map(n => [n.target.join(' '), n.html.slice(0, 160), n.failureSummary.replace(/\s+/g, ' ').slice(0, 220)])))); } }
@@ -461,6 +464,7 @@ async function run(prof, opts) {
     for (const l of LBA) { await go(p, '#/learn/' + l.id + '/peek'); await p.waitForSelector('.lstep');
       const N = +(/מתוך (\d+)/.exec(await p.textContent('#st-pos')) || [0, 1])[1]; nst.push(N);
       if (await p.locator('.resume button').count()) { await p.click('.resume button'); await p.waitForTimeout(40); }
+      await faded(p);
       { const r = await p.evaluate(() => axe.run(document.querySelector('#app'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })); if (r.violations.length) bad.push(l.id + ':' + r.violations.map(x => x.id).join(',')); }
       const got = { r: 0, v: 0, x: 0, q: 0 };
       for (let k = 0; k < N; k++) {
