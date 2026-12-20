@@ -450,7 +450,11 @@ async function run(prof, opts) {
       if (n !== l.viz.length || alts !== n) bad.push(`${l.id}(${n}/${l.viz.length}/${alts})`);
       const r = await p.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }));
       if (r.violations.length) { bad.push(l.id + ':' + r.violations.map(x => x.id).join(','));
-        console.log('    ' + l.id + ' ' + JSON.stringify(r.violations.map(x => x.nodes.slice(0, 3).map(n => [n.target.join(' '), n.html.slice(0, 160), n.failureSummary.replace(/\s+/g, ' ').slice(0, 220)])))); } }
+        console.log('    ' + l.id + ' ' + JSON.stringify(r.violations.map(x => x.nodes.slice(0, 3).map(n => [n.target.join(' '), n.html.slice(0, 160), n.failureSummary.replace(/\s+/g, ' ').slice(0, 220)])))); }
+      // DIAG: the same check once every 3D view on the page has finished loading
+      const settled = await p.waitForFunction(() => !document.querySelector('.vz3-loading') && ![...document.querySelectorAll('.vz3-host')].some(e => /טוען/.test(e.textContent)), null, { timeout: 15000 }).then(() => 'settled', () => 'not settled');
+      const r2 = await p.evaluate(() => axe.run(document, { runOnly: ['color-contrast'] }));
+      if (r2.violations.length || l.id === 'signs2') console.log('    DIAG ' + l.id + ' ' + settled + ' 3d=' + (await p.locator('canvas.vz3-canvas').count()) + ' ' + JSON.stringify(r2.violations.map(x => x.nodes.slice(0, 3).map(n => [n.target.join(' '), n.html.slice(0, 160), n.failureSummary.replace(/\s+/g, ' ').slice(0, 220)])))); }
     ok(!bad.length, `all ${LB.length} B lessons: diagrams + text alternative + axe clean ${bad.join(' ')}`); }
   // v1.21: every B and A lesson step by step – no rule, diagram, example or bank question lost; words per card measured; axe on each first card
   { const keep = await p.evaluate(() => localStorage.getItem('theoryIL.state'));   // (view 'full' – restored after the walk)
