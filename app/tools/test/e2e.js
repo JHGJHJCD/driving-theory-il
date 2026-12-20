@@ -7,10 +7,11 @@ const AXE = fs.readFileSync(process.env.AXE || '/tmp/pw/node_modules/axe-core/ax
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 let fails = 0, passes = 0;
 const ok = (c, msg) => { if (c) { passes++; console.log('  ✓ ' + msg); } else { fails++; console.log('  ✗ ' + msg); } };
+// a toast that fades out while axe runs gives a bogus contrast result: let any toast finish first (its contrast is checked on its own below)
+const noToast = p => p.waitForFunction(() => { const e = document.getElementById('toast'); return !e.classList.contains('show') && getComputedStyle(e).opacity === '0'; }, null, { timeout: 15000 });
 async function axe(p, name, prof) {
   await p.waitForTimeout(350);   // let the .18s fade-in finish so contrast is measured at full opacity
-  // a toast that fades out while axe runs gives a bogus contrast result: let any toast finish first (its contrast is checked on its own below)
-  await p.waitForFunction(() => { const e = document.getElementById('toast'); return !e.classList.contains('show') && getComputedStyle(e).opacity === '0'; }, null, { timeout: 15000 });
+  await noToast(p);
   await p.evaluate(AXE);
   const r = await p.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }));
   const v = r.violations;   // every impact, minor included (review #3 finding 10)
@@ -448,8 +449,10 @@ async function run(prof, opts) {
       // a 3D view embedded inside a diagram (the signs board, v1.26.13) is part of that diagram, not one more: count top-level figures only
       const n = await p.locator('.viz:not(.viz .viz)').count(), alts = await p.locator('.viz .vz-alt').evaluateAll(es => es.filter(e => !e.closest('.viz .viz') && e.textContent.trim().length > 10).length);
       if (n !== l.viz.length || alts !== n) bad.push(`${l.id}(${n}/${l.viz.length}/${alts})`);
+      await noToast(p);   // e.g. the "pictures saved for offline" toast, which comes whenever the service worker finishes – this walk runs axe on the whole page
       const r = await p.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }));
-      if (r.violations.length) bad.push(l.id + ':' + r.violations.map(x => x.id).join(',')); }
+      if (r.violations.length) { bad.push(l.id + ':' + r.violations.map(x => x.id).join(','));
+        console.log('    ' + l.id + ' ' + JSON.stringify(r.violations.map(x => x.nodes.slice(0, 3).map(n => [n.target.join(' '), n.html.slice(0, 160), n.failureSummary.replace(/\s+/g, ' ').slice(0, 220)])))); } }
     ok(!bad.length, `all ${LB.length} B lessons: diagrams + text alternative + axe clean ${bad.join(' ')}`); }
   // v1.21: every B and A lesson step by step – no rule, diagram, example or bank question lost; words per card measured; axe on each first card
   { const keep = await p.evaluate(() => localStorage.getItem('theoryIL.state'));   // (view 'full' – restored after the walk)
